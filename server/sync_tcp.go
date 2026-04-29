@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/gaurab-khanal/redis-go/config"
+	"github.com/gaurab-khanal/redis-go/core"
 )
 
 func RunSyncTCPServer() {
@@ -46,7 +47,8 @@ func RunSyncTCPServer() {
 				log.Println("err", err)
 				break
 			}
-			log.Println("command ", cmd)
+			decoded, _ := core.Decode([]byte(cmd))
+			log.Println("command ", decoded)
 			if err = respond(cmd, c); err != nil {
 				log.Print("err write: ", err)
 			}
