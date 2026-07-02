@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"log"
 
 	"github.com/gaurab-khanal/redis-go/config"
@@ -17,5 +18,6 @@ func setupFlags() {
 func main() {
 	setupFlags()
 	log.Println("Server started...", "port", config.Port, "host", config.Host)
-	server.RunSyncTCPServer()
+	err := server.RunAsyncTCPServer()
+	fmt.Printf("22: ", err)
 }

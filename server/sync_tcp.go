@@ -23,8 +23,10 @@ func RunSyncTCPServer() {
 	if err != nil {
 		panic(err)
 	}
+	fmt.Println("26adsdas")
 
 	for {
+		fmt.Println("asdasdasdasdasdad")
 		// blocking call waiting for new client to connect
 		c, err := lsnr.Accept()
 		if err != nil {
@@ -58,7 +60,7 @@ func RunSyncTCPServer() {
 	}
 }
 
-func readCommand(c net.Conn) (*core.RedisCmd, error) {
+func readCommand(c io.ReadWriter) (*core.RedisCmd, error) {
 	// TODO: Max read in one shot is 512 bytes
 	// To allow input > 512 bytes, then repeated read until
 	// we get EOF or designated delimiter
@@ -81,13 +83,13 @@ func readCommand(c net.Conn) (*core.RedisCmd, error) {
 
 }
 
-func respond(cmd *core.RedisCmd, c net.Conn) error {
+func respond(cmd *core.RedisCmd, c io.ReadWriter) error {
 	if err := core.EvalAndRespond(cmd, c); err != nil {
 		respondError(err, c)
 	}
 	return nil
 }
 
-func respondError(err error, c net.Conn) {
+func respondError(err error, c io.ReadWriter) {
 	c.Write([]byte(fmt.Sprintf("-%s\r\n", err)))
 }

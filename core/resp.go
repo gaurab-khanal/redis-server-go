@@ -49,6 +49,7 @@ func readSimpleStirng(data []byte) (string, int, error) {
 }
 
 func readInt64(data []byte) (int64, int, error) {
+	// first character :
 	pos := 1
 	var value int64 = 0
 

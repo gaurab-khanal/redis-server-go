@@ -3,12 +3,12 @@ package core
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log"
-	"net"
 	"strings"
 )
 
-func EvalAndRespond(cmd *RedisCmd, c net.Conn) error {
+func EvalAndRespond(cmd *RedisCmd, c io.ReadWriter) error {
 	log.Println("command: ", cmd.Cmd)
 
 	switch cmd.Cmd {
@@ -32,7 +32,7 @@ func evalUnknownCMD(cmd *RedisCmd) error {
 
 }
 
-func evalPING(args []string, c net.Conn) error {
+func evalPING(args []string, c io.ReadWriter) error {
 	var b []byte
 
 	if len(args) >= 2 {
