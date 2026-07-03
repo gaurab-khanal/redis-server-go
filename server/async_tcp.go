@@ -76,6 +76,10 @@ func RunAsyncTCPServer() error {
 	// register the interest for kernal to watch for new socket connection
 	_, err = unix.Kevent(kqueue, changes, nil, nil)
 
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	for {
 		// see if any FD is ready for an IO
 		nevents, err := unix.Kevent(kqueue, nil, events, nil)
@@ -116,6 +120,8 @@ func RunAsyncTCPServer() error {
 				}
 
 			} else {
+				// above if parts runs when clients want to connect with server for the 1st time
+				// this else says client is sending the data to the server
 				comm := core.FDComm{Fd: int(events[i].Ident)}
 				cmd, err := readCommand(comm)
 
@@ -130,8 +136,6 @@ func RunAsyncTCPServer() error {
 				respond(cmd, comm)
 			}
 		}
-
-		fmt.Println("131-- ", nevents, err)
 
 	}
 }
