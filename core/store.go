@@ -33,5 +33,22 @@ func Put(key string, ob *Obj) {
 }
 
 func Get(key string) *Obj {
+	v := store[key]
+	if v != nil {
+		if v.ExpiresAt != -1 && v.ExpiresAt <= time.Now().UnixMilli() {
+			delete(store, key)
+			return nil
+		}
+	}
+
 	return store[key]
+}
+
+func DELETE(key string) bool {
+	if _, ok := store[key]; ok {
+		delete(store, key)
+		return true
+	}
+
+	return false
 }

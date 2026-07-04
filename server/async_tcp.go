@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -12,6 +13,8 @@ import (
 )
 
 var con_clients int = 0
+var cronFrequency time.Duration = 1 * time.Second
+var lastCronExecTime time.Time = time.Now()
 
 func RunAsyncTCPServer() error {
 	log.Println("starting an asynchronous TCP server on", config.Host, config.Port)
@@ -81,6 +84,13 @@ func RunAsyncTCPServer() error {
 	}
 
 	for {
+		// delete expired key with active method through 25% sampling
+		// if 25% of the key is expired then check all expired key and delete it
+		if time.Now().After(lastCronExecTime.Add(cronFrequency)) {
+			core.DeleteExpiredKeys()
+			lastCronExecTime = time.Now()
+		}
+
 		// see if any FD is ready for an IO
 		nevents, err := unix.Kevent(kqueue, nil, events, nil)
 		if err != nil {

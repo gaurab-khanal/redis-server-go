@@ -24,9 +24,56 @@ func EvalAndRespond(cmd *RedisCmd, c io.ReadWriter) error {
 		return evalGET(cmd.Args, c)
 	case "TTL":
 		return evalTTL(cmd.Args, c)
+	case "DEL":
+		return evalDELETE(cmd.Args, c)
+	case "EXPIRE":
+		return evalEXPIRE(cmd.Args, c)
 	default:
 		return evalUnknownCMD(cmd)
 	}
+}
+
+func evalEXPIRE(args []string, c io.ReadWriter) error {
+	if len(args) <= 1 {
+		return errors.New("ERR wrong number of arguments for 'expire' command")
+	}
+
+	var key string = args[0]
+	exDurationSec, err := strconv.ParseInt(args[1], 10, 64)
+	if err != nil {
+		return errors.New("ERR value is not an integer or out of range")
+	}
+
+	obj := Get(key)
+
+	// if key doesnt exist return 0 to client
+	if obj == nil {
+		c.Write(Encode(0, false))
+		return nil
+	}
+
+	obj.ExpiresAt = time.Now().UnixMilli() + exDurationSec*1000
+	c.Write(Encode(1, false))
+
+	return nil
+}
+
+func evalDELETE(args []string, c io.ReadWriter) error {
+	if len(args) == 0 {
+		return errors.New("ERR wrong number of arguments for 'delete' command")
+	}
+
+	var deleteCount int64
+
+	for _, key := range args {
+		if ok := DELETE(key); ok {
+			deleteCount++
+		}
+	}
+
+	c.Write(Encode(deleteCount, false))
+
+	return nil
 }
 
 func evalSET(args []string, c io.ReadWriter) error {
