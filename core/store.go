@@ -1,6 +1,10 @@
 package core
 
-import "time"
+import (
+	"time"
+
+	"github.com/gaurab-khanal/redis-go/config"
+)
 
 var store map[string]*Obj
 
@@ -26,6 +30,11 @@ func NewObj(value any, durationMs int64) *Obj {
 }
 
 func Put(key string, ob *Obj) {
+
+	if len(store) >= config.KeysLimit {
+		evict()
+	}
+
 	store[key] = &Obj{
 		Value:     ob.Value,
 		ExpiresAt: ob.ExpiresAt,
