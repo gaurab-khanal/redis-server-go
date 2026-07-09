@@ -5,13 +5,24 @@ import (
 	"fmt"
 )
 
-func Decode(data []byte) (interface{}, error) {
+func Decode(data []byte) ([]interface{}, error) {
 	if len(data) == 0 {
 		return nil, errors.New("no data")
 	}
 
-	value, _, err := DecodeOne(data)
-	return value, err
+	var values []interface{} = make([]interface{}, 0)
+	var index int = 0
+
+	for index < len(data) {
+		value, delta, err := DecodeOne(data[index:])
+		if err != nil {
+			return values, nil
+		}
+		index = index + delta
+		values = append(values, value)
+	}
+
+	return values, nil
 }
 
 // read a RESP encoded simple string from data and returns
@@ -32,9 +43,8 @@ func DecodeOne(data []byte) (interface{}, int, error) {
 		return readArray(data)
 	case '-':
 		return readError(data)
-	default:
-		return nil, 0, nil
 	}
+	return nil, 0, nil
 }
 
 func readSimpleStirng(data []byte) (string, int, error) {
@@ -112,24 +122,6 @@ func readError(data []byte) (interface{}, int, error) {
 	return readSimpleStirng(data)
 }
 
-func DecodeArrayString(data []byte) ([]string, error) {
-	value, err := Decode(data)
-	if err != nil {
-		return nil, err
-	}
-
-	fmt.Println("dsfdsf: ", value)
-
-	ts := value.([]interface{})
-	tokens := make([]string, len(ts))
-
-	for i := range tokens {
-		tokens[i] = ts[i].(string)
-	}
-
-	return tokens, nil
-}
-
 func Encode(value interface{}, isSimple bool) []byte {
 	switch v := value.(type) {
 	case string:
@@ -137,9 +129,11 @@ func Encode(value interface{}, isSimple bool) []byte {
 			return []byte(fmt.Sprintf("+%s\r\n", v))
 		}
 		return []byte(fmt.Sprintf("$%d\r\n%s\r\n", len(v), v))
-	case int64, int, int16, int32:
+	case int, int8, int16, int32, int64:
 		return []byte(fmt.Sprintf(":%d\r\n", v))
+	case error:
+		return []byte(fmt.Sprintf("-%s\r\n", v))
+	default:
+		return RESP_NIL
 	}
-
-	return []byte{}
 }

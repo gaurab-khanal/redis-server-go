@@ -5,4 +5,4 @@ type RedisCmd struct {
 	Args []string
 }
 
-// +4\r\nPING\r\n
+type RedisCmds []*RedisCmd

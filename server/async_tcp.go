@@ -133,7 +133,7 @@ func RunAsyncTCPServer() error {
 				// above if parts runs when clients want to connect with server for the 1st time
 				// this else says client is sending the data to the server
 				comm := core.FDComm{Fd: int(events[i].Ident)}
-				cmd, err := readCommand(comm)
+				cmds, err := readCommands(comm)
 
 				if err != nil {
 					// only close on real disconnects
@@ -143,7 +143,7 @@ func RunAsyncTCPServer() error {
 					}
 					continue
 				}
-				respond(cmd, comm)
+				respond(cmds, comm)
 			}
 		}
 

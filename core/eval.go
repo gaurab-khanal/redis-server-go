@@ -1,66 +1,77 @@
 package core
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
 	"log"
 	"strconv"
-	"strings"
 	"time"
 )
 
 var RESP_NIL []byte = []byte("$-1\r\n")
+var RESP_OK []byte = []byte("+OK\r\n")
+var RESP_ZERO []byte = []byte(":0\r\n")
+var RESP_ONE []byte = []byte(":1\r\n")
+var RESP_MINUS_1 []byte = []byte(":-1\r\n")
+var RESP_MINUS_2 []byte = []byte(":-2\r\n")
 
-func EvalAndRespond(cmd *RedisCmd, c io.ReadWriter) error {
-	log.Println("command: ", cmd.Cmd)
+func EvalAndRespond(cmds RedisCmds, c io.ReadWriter) {
+	log.Println("command: ", cmds)
+	var res []byte
+	buf := bytes.NewBuffer(res)
+	for _, cmd := range cmds {
+		log.Println("command: ", cmd)
+		switch cmd.Cmd {
+		case "PING":
+			buf.Write(evalPING(cmd.Args))
+		case "SET":
+			buf.Write(evalSET(cmd.Args))
+		case "GET":
+			buf.Write(evalGET(cmd.Args))
+		case "TTL":
+			buf.Write(evalTTL(cmd.Args))
+		case "DEL":
+			buf.Write(evalDELETE(cmd.Args))
+		case "EXPIRE":
+			buf.Write(evalEXPIRE(cmd.Args))
+		default:
+			buf.Write(evalPING(cmd.Args))
+		}
 
-	switch cmd.Cmd {
-	case "PING":
-		return evalPING(cmd.Args, c)
-	case "SET":
-		return evalSET(cmd.Args, c)
-	case "GET":
-		return evalGET(cmd.Args, c)
-	case "TTL":
-		return evalTTL(cmd.Args, c)
-	case "DEL":
-		return evalDELETE(cmd.Args, c)
-	case "EXPIRE":
-		return evalEXPIRE(cmd.Args, c)
-	default:
-		return evalUnknownCMD(cmd)
 	}
+
+	fmt.Printf("46: %s", buf.Bytes())
+
+	c.Write(buf.Bytes())
 }
 
-func evalEXPIRE(args []string, c io.ReadWriter) error {
+func evalEXPIRE(args []string) []byte {
 	if len(args) <= 1 {
-		return errors.New("ERR wrong number of arguments for 'expire' command")
+		return Encode(errors.New("ERR wrong number of arguments for 'expire' command"), false)
 	}
 
 	var key string = args[0]
 	exDurationSec, err := strconv.ParseInt(args[1], 10, 64)
 	if err != nil {
-		return errors.New("ERR value is not an integer or out of range")
+		return Encode(errors.New("ERR value is not an integer or out of range"), false)
 	}
 
 	obj := Get(key)
 
 	// if key doesnt exist return 0 to client
 	if obj == nil {
-		c.Write(Encode(0, false))
-		return nil
+		return (Encode(RESP_ZERO, false))
 	}
 
 	obj.ExpiresAt = time.Now().UnixMilli() + exDurationSec*1000
-	c.Write(Encode(1, false))
-
-	return nil
+	return Encode(RESP_ONE, false)
 }
 
-func evalDELETE(args []string, c io.ReadWriter) error {
+func evalDELETE(args []string) []byte {
 	if len(args) == 0 {
-		return errors.New("ERR wrong number of arguments for 'delete' command")
+		return Encode(errors.New("ERR wrong number of arguments for 'delete' command"), false)
 	}
 
 	var deleteCount int64
@@ -71,14 +82,12 @@ func evalDELETE(args []string, c io.ReadWriter) error {
 		}
 	}
 
-	c.Write(Encode(deleteCount, false))
-
-	return nil
+	return Encode(deleteCount, false)
 }
 
-func evalSET(args []string, c io.ReadWriter) error {
+func evalSET(args []string) []byte {
 	if len(args) <= 1 {
-		return errors.New("ERR wrong number of arguments for 'set' command")
+		return Encode(errors.New("ERR wrong number of arguments for 'set' command"), false)
 	}
 
 	var key, value string
@@ -91,32 +100,29 @@ func evalSET(args []string, c io.ReadWriter) error {
 		case "EX", "ex":
 			i++
 			if i == len(args) {
-				return errors.New("(error) ERR syntax error")
+				return Encode(errors.New("(error) ERR syntax error"), false)
 			}
 
 			exDurationSec, err := strconv.ParseInt(args[3], 10, 64)
 
 			if err != nil {
-				return errors.New("ERR value is not an integer or out of range")
+				return Encode(errors.New("ERR value is not an integer or out of range"), false)
 			}
 
 			expDurationMs = exDurationSec * 1000
 		default:
-			return errors.New("ERR syntax error")
+			return Encode(errors.New("ERR syntax error"), false)
 		}
 	}
 
 	Put(key, NewObj(value, expDurationMs))
 
-	b := Encode("OK", true)
-
-	c.Write(b)
-	return nil
+	return Encode("OK", true)
 }
 
-func evalGET(args []string, c io.ReadWriter) error {
+func evalGET(args []string) []byte {
 	if len(args) != 1 {
-		return errors.New("ERR wrong number of arguments for 'get' command")
+		return Encode(errors.New("ERR wrong number of arguments for 'get' command"), false)
 	}
 
 	var key string
@@ -127,77 +133,52 @@ func evalGET(args []string, c io.ReadWriter) error {
 	obj := Get(key)
 
 	if obj == nil {
-		c.Write(RESP_NIL)
-		return nil
+		return Encode(RESP_NIL, false)
 	}
 
 	// if key has expired then return nil
 	if obj.ExpiresAt != -1 && obj.ExpiresAt <= time.Now().UnixMilli() {
-		c.Write(RESP_NIL)
-		return nil
+		return Encode(RESP_NIL, false)
 	}
-	b := Encode(obj.Value, false)
+	return Encode(obj.Value, false)
 
-	_, err := c.Write(b)
-
-	return err
 }
 
-func evalTTL(args []string, c io.ReadWriter) error {
+func evalTTL(args []string) []byte {
 	if len(args) != 1 {
-		return errors.New("ERR wrong number of arguments for 'ttl' command")
+		return Encode(errors.New("ERR wrong number of arguments for 'ttl' command"), false)
 	}
 
 	obj := Get(args[0])
 
 	// if key doesnt exist
 	if obj == nil {
-		c.Write([]byte(":-2\r\n"))
-		return nil
+		return Encode(RESP_MINUS_2, false)
 	}
 
 	expiresAt := obj.ExpiresAt
 
 	if expiresAt == -1 {
-		c.Write([]byte(":-1\r\n"))
-		return nil
+		return Encode(RESP_MINUS_1, false)
 	}
 	if expiresAt == -2 {
-		b := Encode(-2, false)
-		c.Write(b)
-		return nil
+		return Encode(RESP_MINUS_2, false)
 	}
 
 	remainingTime := expiresAt - time.Now().UnixMilli()
 
 	if remainingTime < 0 {
-		c.Write([]byte(":-2\r\n"))
-		return nil
+		return Encode(RESP_MINUS_2, false)
 	}
 
-	c.Write(Encode(int64(remainingTime/1000), false))
-
-	return nil
+	return Encode(int64(remainingTime/1000), false)
 }
 
-func evalUnknownCMD(cmd *RedisCmd) error {
-	var quoted string
-
-	if len(cmd.Args) >= 1 {
-		quoted = "'" + strings.Join(cmd.Args, "' '") + "'"
-	}
-
-	errMsg := fmt.Sprintf("ERR unknown command '%s', with args beginning with: %s", cmd.Cmd, quoted)
-
-	return errors.New(errMsg)
-
-}
-
-func evalPING(args []string, c io.ReadWriter) error {
+func evalPING(args []string) []byte {
 	var b []byte
 
 	if len(args) >= 2 {
-		return errors.New("ERR wrong number of arguments for 'ping' command")
+		return Encode(errors.New("ERR wrong number of arguments for 'ping' command"), false)
 	}
 
 	if len(args) == 0 {
@@ -206,6 +187,5 @@ func evalPING(args []string, c io.ReadWriter) error {
 		b = Encode(args[0], false)
 	}
 
-	_, err := c.Write(b)
-	return err
+	return b
 }
