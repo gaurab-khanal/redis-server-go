@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"time"
@@ -129,6 +130,19 @@ func RunAsyncTCPServer() error {
 					continue
 				}
 
+				// execute AOF file commands
+				fByte, n, err := core.ReadAOFFile()
+
+				if err != nil {
+					fmt.Println(err)
+					continue
+				}
+				if n != 0 {
+
+					cmds, _ := ByteToCmd(fByte, n)
+					core.EvalOnly(cmds)
+				}
+
 			} else {
 				// above if parts runs when clients want to connect with server for the 1st time
 				// this else says client is sending the data to the server
@@ -137,7 +151,7 @@ func RunAsyncTCPServer() error {
 
 				if err != nil {
 					// only close on real disconnects
-					if err == unix.ECONNRESET || err == unix.EPIPE {
+					if err == unix.ECONNRESET || err == unix.EPIPE || err == io.EOF {
 						unix.Close(int(events[i].Ident))
 						con_clients--
 					}

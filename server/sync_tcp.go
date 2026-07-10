@@ -70,6 +70,19 @@ func readCommands(c io.ReadWriter) (core.RedisCmds, error) {
 		return nil, err
 	}
 
+	cmds, err := ByteToCmd(buf, n)
+
+	if err != nil {
+		fmt.Println(err)
+		return nil, err
+	}
+
+	return cmds, nil
+
+}
+
+func ByteToCmd(buf []byte, n int) (core.RedisCmds, error) {
+
 	values, err := core.Decode(buf[:n])
 	if err != nil {
 		return nil, err
@@ -92,7 +105,6 @@ func readCommands(c io.ReadWriter) (core.RedisCmds, error) {
 	}
 
 	return cmds, nil
-
 }
 
 func toArrayString(ai []interface{}) ([]string, error) {

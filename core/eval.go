@@ -3,7 +3,6 @@ package core
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"log"
 	"strconv"
@@ -17,8 +16,20 @@ var RESP_ONE []byte = []byte(":1\r\n")
 var RESP_MINUS_1 []byte = []byte(":-1\r\n")
 var RESP_MINUS_2 []byte = []byte(":-2\r\n")
 
+func evalBGREWRITEAOF(args []string) []byte {
+	DumpAllAOF()
+	return RESP_OK
+}
+
 func EvalAndRespond(cmds RedisCmds, c io.ReadWriter) {
 	log.Println("command: ", cmds)
+
+	buf := EvalOnly(cmds)
+	c.Write(buf)
+}
+
+// no response to client only evaluate command and execute it
+func EvalOnly(cmds RedisCmds) []byte {
 	var res []byte
 	buf := bytes.NewBuffer(res)
 	for _, cmd := range cmds {
@@ -28,6 +39,7 @@ func EvalAndRespond(cmds RedisCmds, c io.ReadWriter) {
 			buf.Write(evalPING(cmd.Args))
 		case "SET":
 			buf.Write(evalSET(cmd.Args))
+			evalBGREWRITEAOF(cmd.Args)
 		case "GET":
 			buf.Write(evalGET(cmd.Args))
 		case "TTL":
@@ -36,15 +48,15 @@ func EvalAndRespond(cmds RedisCmds, c io.ReadWriter) {
 			buf.Write(evalDELETE(cmd.Args))
 		case "EXPIRE":
 			buf.Write(evalEXPIRE(cmd.Args))
+		case "BGREWRITEAOF":
+			buf.Write(evalBGREWRITEAOF(cmd.Args))
 		default:
 			buf.Write(evalPING(cmd.Args))
 		}
 
 	}
 
-	fmt.Printf("46: %s", buf.Bytes())
-
-	c.Write(buf.Bytes())
+	return buf.Bytes()
 }
 
 func evalEXPIRE(args []string) []byte {

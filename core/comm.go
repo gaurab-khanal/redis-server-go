@@ -1,6 +1,10 @@
 package core
 
-import "golang.org/x/sys/unix"
+import (
+	"io"
+
+	"golang.org/x/sys/unix"
+)
 
 type FDComm struct {
 	Fd int
@@ -11,5 +15,9 @@ func (f FDComm) Write(b []byte) (int, error) {
 }
 
 func (f FDComm) Read(b []byte) (int, error) {
-	return unix.Read(f.Fd, b)
+	n, err := unix.Read(f.Fd, b)
+	if err == nil && n == 0 {
+		return n, io.EOF
+	}
+	return n, err
 }
