@@ -48,15 +48,44 @@ func EvalOnly(cmds RedisCmds) []byte {
 			buf.Write(evalDELETE(cmd.Args))
 		case "EXPIRE":
 			buf.Write(evalEXPIRE(cmd.Args))
+		case "INCR":
+			buf.Write(evalINCR(cmd.Args))
 		case "BGREWRITEAOF":
 			buf.Write(evalBGREWRITEAOF(cmd.Args))
 		default:
-			buf.Write(evalPING(cmd.Args))
+			buf.Write(Encode(errors.New("ERR wrong number of arguments for 'ping' command"), false))
 		}
 
 	}
 
 	return buf.Bytes()
+}
+
+func evalINCR(args []string) []byte {
+	if len(args) != 1 {
+		return Encode(errors.New("ERR wrong number of arguments for 'incr' command"), false)
+	}
+
+	var key string = args[0]
+	obj := Get(key)
+	if obj == nil {
+		obj = NewObj("0", -1, OBJ_TYPE_STRING, OBJ_ENCODING_INT)
+		Put(key, obj)
+	}
+
+	if err := assertType(obj.TypeEncoding, OBJ_TYPE_STRING); err != nil {
+		return Encode(err, false)
+	}
+
+	if err := assertEncoding(obj.TypeEncoding, OBJ_ENCODING_INT); err != nil {
+		return Encode(err, false)
+	}
+
+	i, _ := strconv.ParseInt(obj.Value.(string), 10, 64)
+	i++
+	obj.Value = strconv.FormatInt(i, 10)
+
+	return Encode(i, false)
 }
 
 func evalEXPIRE(args []string) []byte {
@@ -106,6 +135,7 @@ func evalSET(args []string) []byte {
 	var expDurationMs int64 = -1
 
 	key, value = args[0], args[1]
+	oType, oEnc := deduceTypeEncoding(value)
 
 	for i := 2; i < len(args); i++ {
 		switch args[i] {
@@ -127,7 +157,7 @@ func evalSET(args []string) []byte {
 		}
 	}
 
-	Put(key, NewObj(value, expDurationMs))
+	Put(key, NewObj(value, expDurationMs, oType, oEnc))
 
 	return Encode("OK", true)
 }
